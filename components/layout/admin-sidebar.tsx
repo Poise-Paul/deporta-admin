@@ -7,11 +7,11 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { DeportaLogo } from "@/components/deporta-logo"
-import { useAppSelector, useAppDispatch } from "@/lib/store/hooks"
-import { logout } from "@/lib/store/slices/auth-slice"
+import { useAppSelector } from "@/lib/store/hooks"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useCanViewAuditLogs } from "@/lib/permissions"
+import { signOutThisDevice } from "@/api/session"
 import {
   LayoutDashboard,
   Users,
@@ -28,6 +28,7 @@ import {
   ScrollText,
   Lock,
   MapPinned,
+  Loader2,
 } from "lucide-react"
 
 interface NavItem {
@@ -114,7 +115,6 @@ const navItems: NavItem[] = [
 
 export function AdminSidebar() {
   const pathname = usePathname()
-  const dispatch = useAppDispatch()
   const { user } = useAppSelector((state) => state.auth)
   const { allowed: canViewAuditLogs, isLoading: permissionsLoading } = useCanViewAuditLogs()
   const [expandedItems, setExpandedItems] = useState<string[]>(["App Menu", "Logistics"])
@@ -133,8 +133,13 @@ export function AdminSidebar() {
     return children.some((child) => pathname === child.href || pathname.startsWith(child.href + "/"))
   }
 
+  const [signingOut, setSigningOut] = useState(false)
+
+  // Ends this device's session on the server too, then goes to login.
   const handleLogout = () => {
-    dispatch(logout())
+    if (signingOut) return
+    setSigningOut(true)
+    signOutThisDevice()
   }
 
   return (
@@ -221,10 +226,15 @@ export function AdminSidebar() {
           {/* Logout */}
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            disabled={signingOut}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors disabled:cursor-wait"
           >
-            <LogOut className="h-5 w-5" />
-            Log Out
+            {signingOut ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <LogOut className="h-5 w-5" />
+            )}
+            {signingOut ? "Logging out..." : "Log Out"}
           </button>
         </nav>
       </ScrollArea>

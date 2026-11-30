@@ -3,8 +3,9 @@
 import type React from "react"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useAppSelector } from "@/lib/store/hooks"
+import { endSession, isEndingSession, isTokenExpired } from "@/lib/session"
 import { AdminSidebar } from "@/components/layout/admin-sidebar"
 import { AdminHeader } from "@/components/layout/admin-header"
 import { useTripEvents } from "@/hooks/use-trip-events"
@@ -22,15 +23,22 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const router = useRouter()
-  const { isAuthenticated } = useAppSelector((state) => state.auth)
+  const pathname = usePathname()
+  const { isAuthenticated, token } = useAppSelector((state) => state.auth)
+  // A saved login whose token has already expired: sign out before any page
+  // fires requests that the server will reject.
+  const expired = isAuthenticated && isTokenExpired(token)
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.push("/login")
+    if (expired) {
+      endSession("expired")
+    } else if (!isAuthenticated && !isEndingSession()) {
+      // Come back to this page after signing in.
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`)
     }
-  }, [isAuthenticated, router])
+  }, [isAuthenticated, expired, pathname, router])
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || expired) {
     return null
   }
 

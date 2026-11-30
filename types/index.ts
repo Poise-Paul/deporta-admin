@@ -3,6 +3,35 @@ export type LoginPayload = {
   password: string;
 };
 
+// POST /api/users/admin/sign-in — credentials are valid and a 6-digit code
+// was emailed. `temp_token` is only good for the verify call (~5 minutes).
+export type AdminSignInResponse = {
+  status: boolean;
+  temp_token: string;
+  message: string;
+};
+
+export type VerifyAdminOtpPayload = {
+  temp_token: string;
+  otp: string;
+};
+
+// One signed-in device, from GET /api/users/session/get. `ip` and
+// `userAgent` can be empty strings.
+export type UserSession = {
+  _id: string;
+  ip: string;
+  userAgent: string;
+  lastUsedAt: string;
+  createdAt: string;
+};
+
+export type ActiveSessionsResponse = {
+  status: boolean;
+  sessions: UserSession[];
+};
+
+// POST /api/users/admin/sign-in/verify — the real session tokens.
 export type LoginResponse = {
   status: boolean;
   token: string;

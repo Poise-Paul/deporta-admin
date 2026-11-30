@@ -31,6 +31,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { useChangePassword } from "@/api/onboarding";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { format } from "date-fns";
+import { ActiveSessions } from "@/components/settings/active-sessions";
 
 export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -388,6 +389,9 @@ export default function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* Signed-in devices */}
+      <ActiveSessions />
 
       {/* Notification Settings */}
       <Card className="bg-card border border-border">

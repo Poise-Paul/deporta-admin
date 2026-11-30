@@ -12,8 +12,9 @@ export const getOutsouceDrivers = async (
     return res.data;
   } catch (error) {
     console.error("Fetch Outsource Driver Error:", error);
-    // Return a default structure
-    return { data: [], total: 0 } as unknown as OutsourceDriverDataResponse;
+    // Rethrow so React Query reports the error; a made-up object of the
+    // wrong shape here used to crash the pages that read it.
+    throw error;
   }
 };
 
@@ -28,7 +29,8 @@ export const getOutsouceBuses = async (
     return res.data;
   } catch (error) {
     console.error("Fetch Outsource Buses Error:", error);
-    // Return a default structure
-    return { data: [], total: 0 } as unknown as OutsourceBusDataResponse;
+    // Rethrow so React Query reports the error; a made-up object of the
+    // wrong shape here used to crash the pages that read it.
+    throw error;
   }
 };

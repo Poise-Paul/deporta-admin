@@ -397,11 +397,9 @@ const getAllDrivers = async ()=>{
         return res.data;
     } catch (error) {
         console.error("Fetch Drivers Error:", error);
-        // Return a default structure so the UI doesn't break
-        return {
-            data: [],
-            total: 0
-        };
+        // Rethrow so React Query reports the error; a made-up object of the
+        // wrong shape here used to crash the pages that read it.
+        throw error;
     }
 };
 const getOnsiteDrivers = async ()=>{
@@ -410,11 +408,9 @@ const getOnsiteDrivers = async ()=>{
         return res.data;
     } catch (error) {
         console.error("Fetch Onsite Drivers Error:", error);
-        // Return a default structure
-        return {
-            data: [],
-            total: 0
-        };
+        // Rethrow so React Query reports the error; a made-up object of the
+        // wrong shape here used to crash the pages that read it.
+        throw error;
     }
 };
 const getOnsiteData = async ()=>{
@@ -423,11 +419,9 @@ const getOnsiteData = async ()=>{
         return res.data;
     } catch (error) {
         console.error("Fetch Onsite Drivers Error:", error);
-        // Return a default structure
-        return {
-            data: [],
-            total: 0
-        };
+        // Rethrow so React Query reports the error; a made-up object of the
+        // wrong shape here used to crash the pages that read it.
+        throw error;
     }
 };
 const getTotalUsers = async ()=>{
@@ -436,11 +430,9 @@ const getTotalUsers = async ()=>{
         return res.data;
     } catch (error) {
         console.error("Fetch All Users Error:", error);
-        // Return a default structure
-        return {
-            data: [],
-            total: 0
-        };
+        // Rethrow so React Query reports the error; a made-up object of the
+        // wrong shape here used to crash the pages that read it.
+        throw error;
     }
 };
 }),

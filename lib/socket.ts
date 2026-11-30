@@ -35,3 +35,10 @@ export const getSocket = (): Socket => {
 
   return socket;
 };
+
+// Close the connection so the next getSocket() connects with the current
+// token (e.g. after signing out and in as someone else).
+export const disconnectSocket = () => {
+  socket?.disconnect();
+  socket = null;
+};
