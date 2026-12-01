@@ -20,8 +20,11 @@ import { ArrowLeft, Clock, Loader2, LogOut, MailCheck } from "lucide-react";
 import { safeNextPath } from "@/lib/session";
 import {
   apiErrorMessage,
+  isEmailUnverifiedMessage,
   useLoginUser,
+  useResendEmailVerification,
   useVerifyAdminOtp,
+  useVerifyEmail,
 } from "@/api/onboarding";
 import { PasswordInput } from "../ui/password-input";
 import type { LoginPayload } from "@/types";
@@ -74,12 +77,19 @@ const formatSeconds = (s: number) =>
   `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 // Admin sign-in in two steps: email + password, then the 6-digit code the
-// server emails (verified against the temp_token from step one).
+// server emails (verified against the temp_token from step one). A new admin
+// whose email isn't verified yet verifies it first, with a code the server
+// emails when they try to sign in; then sign-in carries on as usual.
 export function LoginForm() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const loginUser = useLoginUser();
   const verifyOtp = useVerifyAdminOtp();
+  const verifyEmail = useVerifyEmail();
+  const resendEmailCode = useResendEmailVerification();
+
+  // Set while a new admin verifies their email (the address to verify).
+  const [emailToVerify, setEmailToVerify] = useState<string | null>(null);
 
   // Set once the password is accepted and a code has been emailed.
   const [tempToken, setTempToken] = useState<string | null>(null);
@@ -114,14 +124,26 @@ export function LoginForm() {
   const { email, password } = watch();
   const canSubmit = !!email && !!password && !loginUser.isPending;
 
-  const signIn = (credentials: LoginPayload) =>
+  const signIn = (credentials: LoginPayload) => {
+    credentialsRef.current = credentials;
     loginUser.mutate(credentials, {
       onSuccess: (res) => {
-        credentialsRef.current = credentials;
+        setEmailToVerify(null);
         setTempToken(res.temp_token);
         setCodeVersion((v) => v + 1);
       },
+      onError: (err) => {
+        if (isEmailUnverifiedMessage(apiErrorMessage(err, ""))) {
+          // The server has emailed a verification code; ask for it.
+          setEmailToVerify(credentials.email);
+          setCodeVersion((v) => v + 1);
+        } else {
+          // Shown as a toast; back to the form if we came from verifying.
+          setEmailToVerify(null);
+        }
+      },
     });
+  };
 
   const finishLogin = (token: string, refreshToken: string, message?: string) => {
     dispatch(
@@ -143,15 +165,67 @@ export function LoginForm() {
 
   const backToCredentials = () => {
     setTempToken(null);
+    setEmailToVerify(null);
     verifyOtp.reset();
+    verifyEmail.reset();
   };
+
+  if (emailToVerify && !tempToken) {
+    return (
+      <OtpStep
+        key={`email-${codeVersion}`}
+        email={emailToVerify}
+        title="Verify your email"
+        intro="Your email isn't verified yet. Enter the 6-digit code we sent to"
+        submitLabel="Verify email"
+        // How long the code lasts isn't known here; the server says if expired.
+        lifetimeMs={null}
+        // Stays busy while sign-in carries on after the email is verified.
+        verifying={verifyEmail.isPending || loginUser.isPending}
+        resending={resendEmailCode.isPending}
+        onVerify={(otp, onError) =>
+          verifyEmail.mutate(
+            { email: emailToVerify, otp },
+            {
+              onSuccess: (res) => {
+                toast.success(res?.message || "Email verified");
+                // Now sign in properly; this emails the sign-in code.
+                if (credentialsRef.current) signIn(credentialsRef.current);
+              },
+              onError: (err) =>
+                onError(
+                  apiErrorMessage(err, "Couldn't verify the code. Please try again."),
+                ),
+            },
+          )
+        }
+        onResend={() => {
+          verifyEmail.reset();
+          resendEmailCode.mutate(emailToVerify, {
+            onSuccess: (res) => {
+              toast.success(res?.message || "A new code has been sent to your email.");
+              setCodeVersion((v) => v + 1);
+            },
+            onError: (err) =>
+              toast.error(
+                apiErrorMessage(err, "Couldn't send a new code. Please try again."),
+              ),
+          });
+        }}
+        onBack={backToCredentials}
+      />
+    );
+  }
 
   if (tempToken) {
     return (
       <OtpStep
         key={codeVersion}
         email={credentialsRef.current?.email ?? ""}
-        tempToken={tempToken}
+        title="Check your email"
+        intro="Enter the 6-digit code we sent to"
+        submitLabel="Verify and continue"
+        lifetimeMs={jwtLifetimeMs(tempToken)}
         verifying={verifyOtp.isPending}
         resending={loginUser.isPending}
         onVerify={(otp, onError) =>
@@ -253,7 +327,10 @@ export function LoginForm() {
 
 function OtpStep({
   email,
-  tempToken,
+  title,
+  intro,
+  submitLabel,
+  lifetimeMs,
   verifying,
   resending,
   onVerify,
@@ -261,7 +338,11 @@ function OtpStep({
   onBack,
 }: {
   email: string;
-  tempToken: string;
+  title: string;
+  intro: string;
+  submitLabel: string;
+  // How long the code is valid for, if known; shows a countdown.
+  lifetimeMs: number | null;
   verifying: boolean;
   resending: boolean;
   onVerify: (otp: string, onError: (message: string) => void) => void;
@@ -271,10 +352,9 @@ function OtpStep({
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Time left on this code (the temp_token's lifetime, counted from when it
-  // arrived) and on the resend cooldown. The parent remounts this screen for
-  // each new code, so both restart then.
-  const lifetimeMs = jwtLifetimeMs(tempToken);
+  // Time left on this code (its lifetime, counted from when it arrived) and
+  // on the resend cooldown. The parent remounts this screen for each new
+  // code, so both restart then.
   const [now, setNow] = useState(() => Date.now());
   const [sentAt] = useState(() => Date.now());
   useEffect(() => {
@@ -309,9 +389,9 @@ function OtpStep({
           <MailCheck className="h-5 w-5" />
         </div>
         <div>
-          <h3 className="font-semibold text-foreground">Check your email</h3>
+          <h3 className="font-semibold text-foreground">{title}</h3>
           <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code we sent to{" "}
+            {intro}{" "}
             <span className="font-medium text-foreground">{email}</span>
           </p>
         </div>
@@ -380,7 +460,7 @@ function OtpStep({
               Verifying...
             </>
           ) : (
-            "Verify and continue"
+            submitLabel
           )}
         </Button>
       </form>

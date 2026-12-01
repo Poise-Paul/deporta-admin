@@ -22,6 +22,12 @@ export const apiErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+// What sign-in answers (HTTP 400) for an account whose email isn't verified
+// yet: "Kindly verify your email to continue, A verification code has been
+// sent to <email>". The code is already on its way when this comes back.
+export const isEmailUnverifiedMessage = (message: unknown) =>
+  typeof message === "string" && /verify your email/i.test(message);
+
 // Step 1 of admin sign-in: checks the email and password and emails a
 // 6-digit code. Returns the temp_token the code is verified against.
 export const useLoginUser = () => {
@@ -37,10 +43,34 @@ export const useLoginUser = () => {
       toast.success(`${data.message}`);
     },
     onError: (error) => {
-      toast.error(apiErrorMessage(error, "Couldn't sign in. Please try again."));
+      const message = apiErrorMessage(error, "Couldn't sign in. Please try again.");
+      // The login form shows the email verification screen instead.
+      if (isEmailUnverifiedMessage(message)) return;
+      toast.error(message);
     },
   });
 };
+
+// Verifies a new admin's email with the code the server emailed when they
+// first tried to sign in. Errors are shown on the code screen.
+export const useVerifyEmail = () =>
+  useMutation({
+    mutationFn: async (data: { email: string; otp: string }): Promise<Response> => {
+      const res = await api.patch("/api/users/email/verify", data);
+      return res.data;
+    },
+  });
+
+// Emails a new email verification code.
+export const useResendEmailVerification = () =>
+  useMutation({
+    mutationFn: async (email: string): Promise<Response> => {
+      const res = await api.patch("/api/users/email/verification/request", {
+        email,
+      });
+      return res.data;
+    },
+  });
 
 // Step 2 of admin sign-in: exchanges the emailed code (with the temp_token
 // from step 1) for the real token and refresh token. Errors (wrong or expired
